@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1015">
+<title>Checklist</title>
+<meta name="description" content="Checklist diário da equipe do Broto Pizzaria: abertura, expediente e fechamento de atendimento e produção, com marcação por pessoa e horário.">
+<style>
+  :root { --bg:#0d1015; --card:#171b22; --card2:#1d2230; --ink:#f3f4f6; --muted:#9ca3af; --ok:#22c55e; --line:#262c38; --red:#f43f5e; --amber:#f59e0b; --blue:#3b82f6; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--ink); font-family: system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+  body { min-height:100vh; padding-bottom: 40px; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 14px 14px 0; }
+
+  /* topo */
+  .top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .brand { font-weight:800; font-size:20px; letter-spacing:.4px; }
+  .brand span { color: var(--red); }
+  .dia { display:flex; align-items:center; gap:8px; }
+  .dia button { width:40px; height:40px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:20px; }
+  .dia button:disabled { opacity:.35; }
+  .dia .lbl { min-width:150px; text-align:center; font-weight:700; }
+  .dia .lbl small { display:block; color:var(--muted); font-weight:400; font-size:12px; }
+
+  .pessoas { display:flex; gap:10px; overflow-x:auto; padding:14px 2px 6px; scrollbar-width:none; }
+  .pessoas::-webkit-scrollbar { display:none; }
+  .pessoa { flex:0 0 auto; display:flex; flex-direction:column; align-items:center; gap:4px; border:0; background:none; color:var(--muted); font-size:12px; padding:0; }
+  .pessoa .av { width:50px; height:50px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:15px; border:3px solid transparent; transition: transform .15s, border-color .15s; }
+  .pessoa.on .av { border-color:#fff; transform: scale(1.08); box-shadow: 0 0 0 4px rgba(255,255,255,.12); }
+  .pessoa.on { color: var(--ink); font-weight:700; }
+
+  .setores { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin: 6px 0 4px; }
+  .setor { border:0; border-radius:18px; padding:16px; color:#fff; text-align:left; box-shadow: 0 8px 22px rgba(0,0,0,.35); position:relative; overflow:hidden; }
+  .setor .nome { font-size:18px; font-weight:800; }
+  .setor .sub { font-size:12px; opacity:.9; margin-top:2px; }
+  .setor .pct { position:absolute; right:14px; top:12px; font-size:22px; font-weight:800; opacity:.95; }
+  .setor.atend { background: linear-gradient(135deg,#f43f5e,#fb923c); }
+  .setor.prod { background: linear-gradient(135deg,#8b5cf6,#3b82f6); }
+  .setor.off { filter: grayscale(.6) brightness(.7); }
+
+  .aviso { margin:10px 2px 4px; font-size:13px; color:var(--muted); min-height:18px; }
+  .aviso.warn { color: var(--amber); }
+  .aviso.ok { color: var(--ok); }
+
+  /* turnos */
+  .turno { margin: 18px 0 8px; }
+  .turno h2 { display:flex; align-items:center; justify-content:space-between; font-size:15px; margin:0 2px 10px; letter-spacing:.3px; text-transform:uppercase; color:var(--muted); }
+  .turno h2 b { color:var(--ink); }
+  .barra { height:6px; background:var(--card2); border-radius:99px; overflow:hidden; margin:0 2px 12px; }
+  .barra > div { height:100%; background: linear-gradient(90deg,#22c55e,#86efac); width:0; transition: width .35s; }
+
+  .grade { display:grid; grid-template-columns: repeat(auto-fill, minmax(260px,1fr)); gap:10px; }
+  .tarefa { display:flex; gap:12px; align-items:center; background: var(--card); border:1px solid var(--line); border-radius:16px; padding:12px; text-align:left; color:inherit; font:inherit; position:relative; transition: transform .12s, background .2s, border-color .2s; min-height:84px; }
+  .tarefa:active { transform: scale(.98); }
+  .tarefa .icone { flex:0 0 52px; height:52px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:26px; background: var(--card2); }
+  .tarefa .texto { flex:1; min-width:0; }
+  .tarefa .hora { font-size:11px; color:var(--muted); font-weight:700; letter-spacing:.3px; }
+  .tarefa .titulo { font-size:15px; line-height:1.25; margin-top:2px; }
+  .tarefa .tag { display:inline-block; margin-top:6px; font-size:10px; font-weight:800; padding:2px 7px; border-radius:7px; color:#fff; letter-spacing:.3px; }
+  .tarefa .selo { flex:0 0 34px; height:34px; border-radius:50%; border:2px solid #3f4756; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800; color:#fff; }
+  .tarefa.feita { background: linear-gradient(135deg,#052e16,#14532d); border-color: #166534; }
+  .tarefa.feita .selo { background: var(--ok); border-color: var(--ok); animation: pop .35s ease; }
+  .tarefa.feita .icone { background: rgba(34,197,94,.18); }
+  .tarefa.feita .titulo { color:#dcfce7; }
+  .tarefa .quem { display:block; font-size:11px; color:#bbf7d0; margin-top:4px; }
+  .tarefa.piscar { animation: flash .6s ease; }
+  @keyframes pop { 0%{transform:scale(.4);} 70%{transform:scale(1.15);} 100%{transform:scale(1);} }
+  @keyframes flash { 0%{box-shadow:0 0 0 0 rgba(34,197,94,.7);} 100%{box-shadow:0 0 0 14px rgba(34,197,94,0);} }
+
+  .t-Caixa { background:#7c3aed; } .t-Delivery { background:#db2777; } .t-Despacho { background:#ea580c; }
+  .t-Todos { background:#4b5563; } .t-Temperatura { background:#0284c7; } .t-Montagem { background:#4f46e5; }
+  .t-Praça { background:#65a30d; } .t-Proteína { background:#dc2626; } .t-Janta { background:#92400e; } .t-Estoque { background:#334155; }
+
+  .hide { display:none; }
+  .rodape { text-align:center; color:var(--muted); font-size:12px; margin-top:26px; }
+
+  /* responsivo */
+  @media (max-width: 560px) {
+    .wrap { padding: 10px 10px 0; }
+    .brand { font-size:18px; }
+    .dia .lbl { min-width:120px; font-size:14px; }
+    .setores { grid-template-columns: 1fr; }
+    .setor .nome { font-size:17px; }
+    .grade { grid-template-columns: 1fr; }
+    .tarefa { min-height:76px; }
+    .pessoa .av { width:46px; height:46px; }
+  }
+  @media (min-width: 561px) and (max-width: 900px) {
+    .grade { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (min-width: 1200px) {
+    .grade { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    .top { flex-wrap: nowrap; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <div class="brand">CHECKLIST <span>· Broto</span></div>
+    <div class="dia">
+      <button id="antes" aria-label="dia anterior">‹</button>
+      <div class="lbl" id="lbl"></div>
+      <button id="depois" aria-label="próximo dia">›</button>
+    </div>
+  </div>
+
+  <div class="pessoas" id="pessoas"></div>
+
+  <div class="setores">
+    <button class="setor atend" data-setor="atend"><div class="nome">Atendimento</div><div class="sub">Caixa · Delivery · Despacho</div><div class="pct" id="pct-atend">0%</div></button>
+    <button class="setor prod" data-setor="prod"><div class="nome">Produção</div><div class="sub">Proteína · Janta · Praça</div><div class="pct" id="pct-prod">0%</div></button>
+  </div>
+
+  <div class="aviso" id="aviso"></div>
+
+  <div id="vAtend"></div>
+  <div id="vProd" class="hide"></div>
+
+  <div class="rodape">Checks organizados por dia. Quem marcou aparece na tarefa.</div>
+</div>
+
+<script>
+// =================== CONFIGURAÇÃO ===================
+// Cole aqui o firebaseConfig do projeto do Firebase quando estiver pronto.
+// Enquanto estiver vazio, os checks ficam só neste aparelho.
+const FIREBASE_CONFIG = null;
+
+const PESSOAS = [
+  {ini:"MJ", nome:"Maria Júlia", cor:"#7c3aed"},
+  {ini:"KA", nome:"Katarine",    cor:"#db2777"},
+  {ini:"LU", nome:"Lucas",       cor:"#ea580c"},
+  {ini:"JU", nome:"Juscelene",   cor:"#dc2626"},
+  {ini:"VA", nome:"Vânia",       cor:"#92400e"},
+  {ini:"CA", nome:"Cariane",     cor:"#4f46e5"},
+  {ini:"TH", nome:"Thales",      cor:"#475569"},
+  {ini:"BI", nome:"Bianca",      cor:"#65a30d"}
+];
+
+const ICONES = {
+  Caixa:"💳", Delivery:"🛵", Despacho:"📦", Todos:"👥", Temperatura:"🌡️",
+  Montagem:"🧀", Praça:"🍕", Proteína:"🍗", Janta:"🍝", Estoque:"🧊"
+};
+
+const DATA = {
+  atend: {
+    ab: [
+      ["16h15–16h30","Delivery","Abrir casa do lado e pegar o caixa do estoque"],
+      ["16h15–16h45","Despacho","Destravar e abrir grades e portas"],
+      ["16h15–16h30","Caixa","Ligar 2 computadores e máquinas de cartão"],
+      ["16h15–16h30","Caixa","Login no iFood"],
+      ["16h30–16h45","Delivery","Ligar LEDs, TV e LED do forno"],
+      ["16h30–16h45","Delivery","Ligar computador do delivery"],
+      ["16h30–16h45","Delivery","Tirar tapete para fora"],
+      ["16h30–17h00","Delivery","Conferir celular, delivery, panos e rádios"],
+      ["16h30–17h00","Delivery","Receber lista da produção e dar saída no estoque"],
+      ["16h30–16h45","Delivery","Ligar a música"],
+      ["16h45–17h15","Caixa","Conferir boys e organizar o balcão"],
+      ["16h45–17h30","Caixa","Passar pano, limpar mesas e mureta"],
+      ["16h45–17h15","Despacho","Levar a lixeira para fora"],
+      ["17h00–17h30","Despacho","Lavar a bancada lateral de fora"],
+      ["17h00–17h30","Despacho","Repor bebidas, conferir validade e estoque"]
+    ],
+    ex: [
+      ["18h00–fim","Delivery","Atender WhatsApp, prazo e localização"],
+      ["18h00–18h15","Delivery","Conferir Instagram e postar status"],
+      ["18h15","Delivery","Dar ok para o iFood abrir"],
+      ["18h00–fim","Caixa","Troco, saídas e baixa de comanda"],
+      ["18h00–fim","Caixa","Atendimento do salão"],
+      ["18h00–fim","Despacho","Pegar pizza, mandar ao boy, escolher entregador"],
+      ["Após cada cliente","Todos","Limpar o salão"],
+      ["Durante a noite","Todos","Levar lixo do salão para a lixeira"],
+      ["Durante a noite","Despacho","Repor bebidas"],
+      ["Quando houver","Todos","Receber fornecedor (queijo, bebida, frango)"],
+      ["18h00–22h00 (seg. a qui.)","Todos","Montar kits de sachê e caixa"]
+    ],
+    fe: [
+      ["00h00–00h30","Delivery","Repor itens das 10 mesas e separar lixo"],
+      ["00h00–00h30","Delivery","Trocar papel e limpar banheiros"],
+      ["00h00–00h30","Delivery","Repor bomboniere, checar mesas e chão"],
+      ["00h30–01h00","Delivery","Controle do estoque seco"],
+      ["00h00–00h30","Caixa","Relatório de entregadores e das máquinas"],
+      ["00h30–01h00","Caixa","Fechamento do caixa e sangrias"],
+      ["01h00–01h15","Caixa","Desligar computadores e máquinas de cartão"],
+      ["01h00–01h30","Delivery","Desligar LEDs, TV e som"],
+      ["00h30–01h00","Todos","Limpar o salão"],
+      ["00h30–01h00","Despacho","Levar lixo para fora"],
+      ["01h00–01h30","Todos","Conferir se nada ficou ligado (produção inclusive)"],
+      ["01h00–01h30","Todos","Conferir ingredientes embalados e armazenados"],
+      ["01h00–01h30","Todos","Conferir geladeiras, freezers, expositores e câmara fria"],
+      ["01h30","Despacho","Fechar a loja"],
+      ["01h30","Delivery","Trancar a casa"]
+    ]
+  },
+  prod: {
+    ab: [
+      ["16h15–16h30","Temperatura","Temperatura de freezers e geladeiras (1ª)"],
+      ["16h15–16h30","Despacho","Ligar o forno principal"],
+      ["16h15–17h00","Despacho","Descongelar o frango"],
+      ["16h15–17h00","Proteína","Cortar cebola, cozinhar ovos, ralar presunto"],
+      ["17h00–20h00","Proteína","Cozinhar frango (conforme programação)"],
+      ["17h00–18h00","Proteína","Carne seca, costelinha, toscana, bacon (conforme programação)"],
+      ["16h15–18h00","Janta","Janta"],
+      ["16h15–18h00","Praça","Mise en place da praça e molho de tomate"],
+      ["16h15–18h00","Montagem","Ralar mussarela (12 barras a cada 2 ou 3 dias)"],
+      ["16h15–18h00","Montagem","Bases: 20 calabresas (sexta e domingo)"],
+      ["16h15–18h00","Despacho","Gelo (um dia sim, um não)"],
+      ["17h00–18h00","Despacho","Organizar o despacho (chocolate, manjericão, caixas)"]
+    ],
+    ex: [
+      ["18h00–fim","Praça","Montagem das pizzas (a noite toda)"],
+      ["18h00–19h00","Despacho","Contagem da câmara fria (no relatório)"],
+      ["18h00–fim","Despacho","Despacho: rota, corte, acabamento, pista quente"],
+      ["18h00–19h00","Proteína","Louça entre 18h e 19h"],
+      ["Durante a noite","Janta","Separar lixo"],
+      ["Durante a noite","Montagem","Limpar fatiador e ralador"],
+      ["Sexta e segunda","Despacho","Limpar caixa de gordura"],
+      ["Quarta","Despacho","Feira: pesagem e separação do tomate"]
+    ],
+    fe: [
+      ["23h30–00h00","Janta","Louça com Juscelene (fim da noite)"],
+      ["00h00–01h00","Proteína","Louça final"],
+      ["00h00–01h00","Praça","Desmontagem da praça"],
+      ["00h00–01h00","Proteína","Limpar o chão da cozinha"],
+      ["00h30–01h00","Despacho","Guardar insumos"],
+      ["00h30–01h00","Temperatura","Temperatura de freezers, geladeiras e câmara fria (2ª)"],
+      ["01h00–01h30","Despacho","Desligar o forno e fechar o gás"],
+      ["01h00–01h30","Despacho","Lixo da produção para fora"],
+      ["01h30","Despacho","Conferir se nada ficou ligado (tomadas inclusive)"]
+    ]
+  }
+};
+
+const TURNOS = [["ab","Abertura"],["ex","Expediente"],["fe","Fechamento"]];
+
+// =================== SOM ===================
+let audioCtx = null;
+function som(tipo) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const agora = audioCtx.currentTime;
+    const notas = tipo === "feito" ? [660, 880, 1320] : tipo === "desfazer" ? [440, 330] : [220];
+    notas.forEach((f, i) => {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = tipo === "erro" ? "sawtooth" : "sine";
+      o.frequency.value = f;
+      const t = agora + i * 0.09;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.18, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 0.18);
+    });
+  } catch(e) {}
+}
+
+// =================== ESTADO ===================
+let quem = null;
+let diaAtual = new Date();
+let vista = "atend";
+let marcas = {};
+let fb = null;     // { db, fns }
+let parar = null;
+
+const pad = n => String(n).padStart(2,"0");
+const chave = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const hora = () => { const d = new Date(); return pad(d.getHours())+":"+pad(d.getMinutes()); };
+const pessoa = nome => PESSOAS.find(p => p.nome === nome);
+const aviso = (t, cls) => { const a = document.getElementById("aviso"); a.textContent = t; a.className = "aviso" + (cls ? " " + cls : ""); };
+
+// =================== ARMAZENAMENTO ===================
+const chaveLocal = d => "broto-checklist-" + d;
+function lerLocal(d) { try { return JSON.parse(localStorage.getItem(chaveLocal(d)) || "{}"); } catch(e) { return {}; } }
+function gravarLocal(d, o) { try { localStorage.setItem(chaveLocal(d), JSON.stringify(o)); } catch(e) {} }
+
+async function iniciarFirebase() {
+  if (!FIREBASE_CONFIG) return false;
+  try {
+    const app = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+    const fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+    const appFb = app.initializeApp(FIREBASE_CONFIG);
+    fb = { db: fs.getFirestore(appFb), fns: fs };
+    return true;
+  } catch(e) { fb = null; return false; }
+}
+
+function assinarDia() {
+  if (typeof parar === "function") { try { parar(); } catch(e) {} }
+  parar = null;
+  const dia = chave(diaAtual);
+  if (fb) {
+    const { db, fns } = fb;
+    parar = fns.onSnapshot(fns.collection(db, "dias", dia, "marcas"), snap => {
+      const m = {};
+      snap.forEach(d => { m[d.id] = d.data(); });
+      marcas = m; renderTudo();
+    }, () => { marcas = lerLocal(dia); renderTudo(); });
+  } else {
+    marcas = lerLocal(dia);
+    renderTudo();
+  }
+}
+
+async function marcar(id, elemento) {
+  if (!quem) { aviso("Antes, toque no seu nome lá em cima.", "warn"); som("erro"); return; }
+  const dia = chave(diaAtual);
+  const atual = marcas[id];
+  if (atual && atual.quem !== quem.nome) { aviso("Esta tarefa já foi marcada por " + atual.quem + ".", "warn"); som("erro"); return; }
+  if (atual) {
+    // desmarcar
+    som("desfazer");
+    if (fb) { await fb.fns.deleteDoc(fb.fns.doc(fb.db, "dias", dia, "marcas", id)); }
+    else { const m = lerLocal(dia); delete m[id]; gravarLocal(dia, m); marcas = m; renderTudo(); }
+    aviso("Desmarcado.", "");
+    return;
+  }
+  const reg = { id, quem: quem.nome, em: hora(), dia };
+  som("feito");
+  if (elemento) elemento.classList.add("piscar");
+  if (fb) { await fb.fns.setDoc(fb.fns.doc(fb.db, "dias", dia, "marcas", id), reg); }
+  else { const m = lerLocal(dia); m[id] = reg; gravarLocal(dia, m); marcas = m; renderTudo(); }
+  aviso(quem.nome + " marcou às " + reg.em + ".", "ok");
+}
+
+// =================== RENDER ===================
+function renderPessoas() {
+  const c = document.getElementById("pessoas");
+  c.innerHTML = "";
+  PESSOAS.forEach(p => {
+    const b = document.createElement("button");
+    b.className = "pessoa" + (quem && quem.nome === p.nome ? " on" : "");
+    const av = document.createElement("span");
+    av.className = "av"; av.style.background = p.cor; av.textContent = p.ini;
+    const n = document.createElement("span"); n.textContent = p.nome.split(" ")[0];
+    b.appendChild(av); b.appendChild(n);
+    b.addEventListener("click", () => { quem = p; som("desfazer"); renderPessoas(); aviso("Marcando como " + p.nome + ".", "ok"); });
+    c.appendChild(b);
+  });
+}
+
+function contagem(setor) {
+  let total = 0, feitas = 0;
+  TURNOS.forEach(([t]) => DATA[setor][t].forEach((_, i) => { total++; if (marcas[setor+"-"+t+"-"+i]) feitas++; }));
+  return { total, feitas, pct: total ? Math.round(feitas/total*100) : 0 };
+}
+
+function renderSetores() {
+  ["atend","prod"].forEach(s => {
+    const c = contagem(s);
+    document.getElementById("pct-"+s).textContent = c.pct + "%";
+  });
+  document.querySelectorAll(".setor").forEach(b => b.classList.toggle("off", b.dataset.setor !== vista));
+}
+
+function renderDia() {
+  const hoje = chave(new Date());
+  const k = chave(diaAtual);
+  const ontem = (() => { const x = new Date(); x.setDate(x.getDate()-1); return chave(x); })();
+  const lbl = document.getElementById("lbl");
+  const txt = diaAtual.toLocaleDateString("pt-BR", {weekday:"long", day:"2-digit", month:"short"});
+  lbl.innerHTML = "";
+  const t = document.createElement("div");
+  t.textContent = k === hoje ? "Hoje" : k === ontem ? "Ontem" : txt;
+  lbl.appendChild(t);
+  if (k === hoje || k === ontem) { const s = document.createElement("small"); s.textContent = txt; lbl.appendChild(s); }
+  document.getElementById("depois").disabled = k === hoje;
+}
+
+function criarTarefa(setor, turno, i, hora, tag, txt) {
+  const id = setor+"-"+turno+"-"+i;
+  const m = marcas[id];
+  const p = m ? pessoa(m.quem) : null;
+  const b = document.createElement("button");
+  b.className = "tarefa" + (m ? " feita" : "");
+  b.innerHTML =
+    `<div class="icone">${ICONES[tag] || "•"}</div>` +
+    `<div class="texto"><div class="hora">${hora}</div><div class="titulo"></div><span class="tag t-${tag}">${tag}</span>${m ? '<span class="quem"></span>' : ""}</div>` +
+    `<div class="selo">${m ? "✓" : ""}</div>`;
+  b.querySelector(".titulo").textContent = txt;
+  if (m) b.querySelector(".quem").textContent = (p ? p.ini + " · " : "") + m.quem + " às " + m.em;
+  b.addEventListener("click", () => marcar(id, b));
+  return b;
+}
+
+function renderSetor(setor, containerId) {
+  const c = document.getElementById(containerId);
+  c.innerHTML = "";
+  TURNOS.forEach(([t, titulo]) => {
+    const itens = DATA[setor][t];
+    const feitas = itens.filter((_, i) => marcas[setor+"-"+t+"-"+i]).length;
+    const pct = itens.length ? Math.round(feitas/itens.length*100) : 0;
+    const sec = document.createElement("section");
+    sec.className = "turno";
+    sec.innerHTML = `<h2><span>${titulo}</span><b>${feitas}/${itens.length}</b></h2><div class="barra"><div style="width:${pct}%"></div></div>`;
+    const grade = document.createElement("div");
+    grade.className = "grade";
+    itens.forEach(([hora, tag, txt], i) => grade.appendChild(criarTarefa(setor, t, i, hora, tag, txt)));
+    sec.appendChild(grade);
+    c.appendChild(sec);
+  });
+}
+
+function renderTudo() {
+  renderPessoas();
+  renderSetores();
+  renderDia();
+  document.getElementById("vAtend").classList.toggle("hide", vista !== "atend");
+  document.getElementById("vProd").classList.toggle("hide", vista !== "prod");
+  if (vista === "atend") renderSetor("atend", "vAtend");
+  if (vista === "prod") renderSetor("prod", "vProd");
+}
+
+// =================== EVENTOS ===================
+document.querySelectorAll(".setor").forEach(b => b.addEventListener("click", () => { vista = b.dataset.setor; renderTudo(); }));
+document.getElementById("antes").addEventListener("click", () => { diaAtual.setDate(diaAtual.getDate()-1); diaAtual = new Date(diaAtual); assinarDia(); });
+document.getElementById("depois").addEventListener("click", () => {
+  if (chave(diaAtual) === chave(new Date())) return;
+  diaAtual.setDate(diaAtual.getDate()+1); diaAtual = new Date(diaAtual); assinarDia();
+});
+
+// =================== INÍCIO ===================
+renderTudo();
+(async () => {
+  const ok = await iniciarFirebase();
+  aviso(ok ? "Conectado: todos que abrirem esta página veem os mesmos checks." : "Modo local: os checks ficam só neste aparelho.", ok ? "ok" : "warn");
+  assinarDia();
+})();
+</script>
+</body>
+</html>
